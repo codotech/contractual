@@ -138,7 +138,8 @@ jobs:
           NPM_CONFIG_FETCH_RETRIES: '0'
           NPM_CONFIG_FETCH_TIMEOUT: '10000'
         run: |
-          verification_deadline=$((SECONDS + 600))
+          # npm publish-time scanning may delay visibility for 15 minutes or more.
+          verification_deadline=$((SECONDS + 1800))
           while IFS= read -r entry; do
             package_name="$(jq -r '.name' <<< "$entry")"
             version="$(jq -r '.version' <<< "$entry")"
@@ -164,7 +165,8 @@ jobs:
                       break
                     fi
                     test "$disposition" = publish
-                    jq -e '.error.code == "E404"' "$RUNNER_TEMP/published-tarball.json" > /dev/null
+                    jq -e '.error.code == "E404" or .error.code == "ETARGET"' \
+                      "$RUNNER_TEMP/published-tarball.json" > /dev/null
                   elif [[ "$disposition" != publish ]]; then
                     echo "::error::The beta tag changed for preserved package $package_name."
                     exit 1
@@ -174,10 +176,11 @@ jobs:
                   jq -e '.error.code == "E404"' "$RUNNER_TEMP/published-dist-tags.json" > /dev/null
                 fi
               else
-                # New uploads can return E404 briefly before npm exposes the version.
+                # New uploads can return E404 or ETARGET before npm exposes the version.
                 # Authentication, server errors, and missing preserved versions still fail.
                 test "$disposition" = publish
-                jq -e '.error.code == "E404"' "$RUNNER_TEMP/published-package.json" > /dev/null
+                jq -e '.error.code == "E404" or .error.code == "ETARGET"' \
+                  "$RUNNER_TEMP/published-package.json" > /dev/null
               fi
               if (( SECONDS >= verification_deadline )); then
                 echo "::error::Timed out waiting for npm visibility of $package_name@$version, its beta tag, and its tarball. Check the registry before retrying publication."
