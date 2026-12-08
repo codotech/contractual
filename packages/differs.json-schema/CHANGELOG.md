@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.1.0-beta.5](https://github.com/codotech/contractual/compare/%40contractual%2Fdiffers.json-schema%400.1.0-beta.4...%40contractual%2Fdiffers.json-schema%400.1.0-beta.5) (2026-12-08)
+
+**Note:** Version bump only for package @contractual/differs.json-schema
+
+
+
+
+
 # [0.1.0-beta.4](https://github.com/codotech/contractual/compare/%40contractual%2Fdiffers.json-schema%400.1.0-beta.3...%40contractual%2Fdiffers.json-schema%400.1.0-beta.4) (2026-11-10)
 
 **Note:** Version bump only for package @contractual/differs.json-schema
