@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.1.0-beta.4](https://github.com/codotech/contractual/compare/%40contractual%2Fdiffers.core%400.1.0-beta.3...%40contractual%2Fdiffers.core%400.1.0-beta.4) (2026-12-08)
+
+### Bug Fixes
+
+* **differs.openapi:** prove safe tagged oneOf response additions ([#68](https://github.com/codotech/contractual/issues/68)) ([8060677](https://github.com/codotech/contractual/commit/806067777a0c0a4f93bcd2f2707d223114a576ee))
+
+
 # [0.1.0-beta.3](https://github.com/codotech/contractual/compare/%40contractual%2Fdiffers.core%400.1.0-beta.2...%40contractual%2Fdiffers.core%400.1.0-beta.3) (2026-11-10)
 
 ### Bug Fixes
