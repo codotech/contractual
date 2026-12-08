@@ -1377,6 +1377,7 @@ function compareOneOf(
   // Both have oneOf - compare options
   if (oldOneOf !== undefined && newOneOf !== undefined) {
     const matched = matchCompositionOptions(oldOneOf, newOneOf);
+    const disjointByConst = hasDisjointConstBranches(oldOneOf, newOneOf, matched);
 
     // Report removed options
     for (const idx of matched.removed) {
@@ -1406,11 +1407,84 @@ function compareOneOf(
         joinPath(path, 'oneOf', String(newIdx)),
         depth + 1
       );
-      changes.push(...uncertainPropertyAdditions(nestedChanges));
+      changes.push(
+        ...(disjointByConst
+          ? nestedChanges.map((change) =>
+              change.propertyAddition
+                ? {
+                    ...change,
+                    propertyAddition: { ...change.propertyAddition, disjointOneOf: true },
+                  }
+                : change
+            )
+          : uncertainPropertyAdditions(nestedChanges))
+      );
     }
   }
 
   return changes;
+}
+
+/**
+ * A candidate object with a required, unique const tag cannot overlap another
+ * candidate branch. Matching consts on every old branch also rule out overlap
+ * with an old sibling, even if the old tag was optional.
+ */
+function hasDisjointConstBranches(
+  oldOptions: ResolvedSchema[],
+  newOptions: ResolvedSchema[],
+  matched: { matched: Array<[number, number]>; removed: number[]; added: number[] }
+): boolean {
+  if (
+    newOptions.length < 2 ||
+    oldOptions.length !== newOptions.length ||
+    matched.matched.length !== newOptions.length ||
+    matched.removed.length > 0 ||
+    matched.added.length > 0
+  )
+    return false;
+
+  const first = newOptions[0];
+  if (!isSchemaObject(first) || !isSchemaObject(first.properties)) return false;
+
+  return Object.keys(first.properties).some((tagName) => {
+    const seen = new Set<string>();
+    return matched.matched.every(([oldIdx, newIdx]) => {
+      const oldBranch = oldOptions[oldIdx];
+      const newBranch = newOptions[newIdx];
+      if (
+        !isSchemaObject(oldBranch) ||
+        !isSchemaObject(newBranch) ||
+        newBranch.type !== 'object' ||
+        newBranch.nullable === true ||
+        Object.hasOwn(oldBranch, '$ref') ||
+        Object.hasOwn(newBranch, '$ref') ||
+        Object.hasOwn(oldBranch, '$schema') ||
+        Object.hasOwn(newBranch, '$schema') ||
+        !Array.isArray(newBranch.required) ||
+        !newBranch.required.includes(tagName)
+      )
+        return false;
+
+      const oldTag = oldBranch.properties?.[tagName];
+      const newTag = newBranch.properties?.[tagName];
+      if (
+        !isSchemaObject(oldTag) ||
+        !isSchemaObject(newTag) ||
+        Object.hasOwn(oldTag, '$ref') ||
+        Object.hasOwn(newTag, '$ref') ||
+        Object.hasOwn(oldTag, '$schema') ||
+        Object.hasOwn(newTag, '$schema') ||
+        typeof oldTag.const !== 'string' ||
+        oldTag.const !== newTag.const ||
+        seen.has(oldTag.const)
+      )
+        return false;
+
+      seen.add(oldTag.const);
+      return true;
+    });
+  });
 }
 
 /**

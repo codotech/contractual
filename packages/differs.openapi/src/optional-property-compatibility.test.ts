@@ -273,6 +273,37 @@ describe('OpenAPI property addition proofs', () => {
     ]);
   });
 
+  test.each([
+    { name: 'required distinct discriminator tags', requireType: true, severity: 'non-breaking' },
+    { name: 'optional discriminator tags', requireType: false, severity: 'breaking' },
+  ])('oneOf response addition with $name is $severity', ({ requireType, severity }) => {
+    const company = objectWith({ type: { const: 'company', default: 'company' } });
+    const creator = {
+      ...objectWith({
+        type: { const: 'creator', default: 'creator' },
+        platform: { type: 'string' },
+      }),
+      required: ['platform'],
+    };
+    const oldSchema = { oneOf: [company, creator] };
+    const newSchema = {
+      oneOf: [
+        {
+          ...company,
+          properties: { ...company.properties, domain: { type: 'string' } },
+          ...(requireType ? { required: ['type'] } : {}),
+        },
+        { ...creator, required: requireType ? ['type', 'platform'] : ['platform'] },
+      ],
+    };
+
+    const result = diffOpenApiObjects(spec('response', oldSchema), spec('response', newSchema));
+    const addition = result.changes.find((change) => change.path.endsWith('/properties/domain'));
+
+    expect(addition).toEqual(expect.objectContaining({ category: 'property-added', severity }));
+    expect(result.suggestedBump).toBe(requireType ? 'minor' : 'major');
+  });
+
   test('an ancestor unevaluatedProperties can reject the new response field', () => {
     const oldSchema = { allOf: [objectWith({})], unevaluatedProperties: false };
     const newSchema = {
