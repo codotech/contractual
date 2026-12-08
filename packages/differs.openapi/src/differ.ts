@@ -42,6 +42,9 @@ export function diffOpenApiObjects(
   const supportedDocumentDialects = [oldSpec, newSpec].every(
     (spec) => !Object.hasOwn(spec, 'jsonSchemaDialect') || supportedDialect(spec.jsonSchemaDialect)
   );
+  const bothOpenApi31 = [oldSpec, newSpec].every(
+    (spec) => typeof spec.openapi === 'string' && spec.openapi.startsWith('3.1.')
+  );
   return assembleResult(rawChanges, newSpec, {
     classifyFn: (change, schema) =>
       classifyOpenApiChange(
@@ -49,7 +52,8 @@ export function diffOpenApiObjects(
         schema,
         oldUsesNullable,
         newUsesNullable,
-        supportedDocumentDialects
+        supportedDocumentDialects,
+        bothOpenApi31
       ),
   });
 }
@@ -59,7 +63,8 @@ function classifyOpenApiChange(
   newSpec: unknown,
   oldUsesNullable: boolean,
   newUsesNullable: boolean,
-  supportedDocumentDialects: boolean
+  supportedDocumentDialects: boolean,
+  bothOpenApi31: boolean
 ): ChangeSeverity {
   if (change.enumConstraintEquivalent) return 'non-breaking';
 
@@ -105,7 +110,8 @@ function classifyOpenApiChange(
         change,
         oldUsesNullable,
         newUsesNullable,
-        supportedDocumentDialects
+        supportedDocumentDialects,
+        bothOpenApi31
       );
     return classifyPropertyAdded(change, newSpec);
   }

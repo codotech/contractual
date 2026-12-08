@@ -58,12 +58,15 @@ export function classifyPropertyAddition(
   change: RawChange,
   oldUsesNullable: boolean,
   newUsesNullable: boolean,
-  supportedDocumentDialects = true
+  supportedDocumentDialects = true,
+  bothOpenApi31 = true
 ): ChangeSeverity {
   const context = change.propertyAddition;
   if (!context || !change.schemaDirection) return 'breaking';
   // Equal nested schemas need not have equal semantics across dialect changes.
   if (!supportedDocumentDialects || oldUsesNullable !== newUsesNullable) return 'breaking';
+  // The oneOf proof relies on JSON Schema `const`, defined for OpenAPI 3.1.
+  if (context.disjointOneOf && !bothOpenApi31) return 'breaking';
   if (context.schemaDialects?.some((dialect) => oldUsesNullable || !supportedDialect(dialect)))
     return 'breaking';
   const { name, oldParent, newParent } = context;
