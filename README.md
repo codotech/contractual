@@ -2,13 +2,15 @@
 
 # Contractual
 
-**Contractual is an open-source schema lifecycle manager for OpenAPI and JSON Schema.** It compares a proposed change with the last version you recorded, flags compatibility risks in review, and turns accepted changes into versioned releases.
+**Contractual is an open-source schema lifecycle manager for OpenAPI and JSON Schema.** It helps developers and coding agents verify schema changes against a reviewed version, catch breaking changes in pull requests and release each contract independently.
 
 [Quickstart](https://contractual.dev/getting-started/quickstart/) · [GitHub Action](https://contractual.dev/github-action/setup/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 **Beta** · Node.js 22.12+ · MIT
 
-## What could break?
+## Your tests pass. What about the client that already shipped?
+
+An agent can change a handler, rewrite its tests and update the schema in one PR. All three can agree while a client in another repository still depends on yesterday's response. A versioned contract gives CI an independent check.
 
 A checkout client calls `POST /orders` and reads `order.items.length`. A change to the Orders service makes `items` optional in the `201` response. The new OpenAPI document is valid. A response without `items` is now valid too. The existing client can still crash.
 
@@ -70,12 +72,16 @@ Prefer a local release? Run `contractual version`, inspect the resulting files, 
 
 Contractual checks the **declared schema**. Keep runtime tests for what a service actually returns and consumer tests for what clients depend on. A clean diff alone cannot establish either.
 
-### Working with coding agents
+## Verification in an agent workflow
 
-An agent can update a handler, its schema and its tests in one PR. The tests can all agree with the new behavior while the deployed client still expects the old response. Keep the accepted snapshot under review and give the agent `contractual diff --format json`. Run `contractual breaking` independently in CI against the reviewed baseline.
+Give the agent the accepted schema and the output of `contractual diff --format json`. Ask it to show one payload the change would allow and explain how a client might handle it. In the Orders example, `{"id":"o-123"}` becomes a valid success response.
+
+Run `contractual breaking` independently in CI. Review edits to the snapshots and check configuration separately from the feature. That keeps the comparison meaningful even when the author also wrote the tests.
 
 ## Where we're going
 
-The next step is to make released contracts easy to find and use across repositories. GitHub Packages publication, consumer retrieval and dependency reports are [planned work](ROADMAP.md). Today you can download schema assets from configured GitHub Releases.
+**We want teams to manage contracts as dependencies across services.** Before merging a change to Orders, a reviewer should be able to see which version Checkout selected and which guarantees would change for it. After release, Checkout should be able to review an upgrade in its own repository.
+
+Our [roadmap](ROADMAP.md) covers publishing through existing registries, starting with GitHub Packages, and giving people, agents and CI the same versioned inputs. Consumer manifests, lockfiles and automated update PRs are future work. The beta uses local snapshots and can attach schemas to GitHub Releases.
 
 [Report an issue](https://github.com/contractual-dev/contractual/issues) · [Release policy](RELEASING.md) · [MIT license](LICENSE)
