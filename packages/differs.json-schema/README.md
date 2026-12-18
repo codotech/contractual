@@ -177,4 +177,4 @@ This package is extracted from [Contractual](https://github.com/contractual-dev/
 
 ## License
 
-MIT
+[Apache License 2.0](../../LICENSE)

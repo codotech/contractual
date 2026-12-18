@@ -243,4 +243,4 @@ Have an interesting compatibility case, a workflow you'd like to automate or an 
 
 ## License
 
-Contractual is released under the [MIT License](LICENSE).
+Contractual is released under the [Apache License 2.0](LICENSE).
