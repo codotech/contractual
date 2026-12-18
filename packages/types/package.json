@@ -3,7 +3,7 @@
   "private": false,
   "version": "0.1.0-beta.4",
   "description": "TypeScript type definitions for Contractual - schema contract lifecycle orchestration",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "types": "./dist/index.d.ts",
