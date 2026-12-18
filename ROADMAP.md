@@ -1,75 +1,84 @@
 # Contractual roadmap
 
-**What can we verify before one service changes a contract another service depends on?**
+**We believe contracts should be managed as first-class dependencies.** A service should be able to declare the interfaces it consumes, retrieve the exact schemas it relies on and review an upgrade before adopting it.
 
-An agent working on Orders can change a handler, its OpenAPI document and its tests in one pull request. Checkout may have shipped months ago. Its expectations live outside that PR.
+Suppose an agent working on Orders makes `items` optional in the `201` response to `POST /orders`. The new handler, tests and OpenAPI document agree. Checkout still reads `order.items.length`. Which guarantee changed, which version did Checkout use, and what can we verify before releasing the change?
 
-Contractual already checks a proposed schema against a saved version. Our direction is to **manage contracts as versioned dependencies across services**. Developers and agents should be able to retrieve the exact contract a consumer selected, check a proposed change against it and review the migration on both sides.
+[Available today](#available-today) · [Planned](#planned) · [Exploring](#exploring)
 
-## Available in beta · Verify a change in one repository
+## Available today
 
-- Lint OpenAPI 3.0/3.1 and JSON Schema files. Compare changes with versioned snapshots and export machine-readable reports.
-- Track several named contracts in one repository. Record changesets, preview independent versions and write changelogs.
-- Use the GitHub Action for PR feedback, optional changeset creation, Version Contracts PRs and GitHub Releases with optional schema attachments.
+The [beta CLI and GitHub Action](README.md#getting-started) manage the lifecycle of contracts in a single repository or monorepo.
 
-The [README](README.md) covers this workflow. A schema diff can show that a response field is no longer guaranteed. The beta cannot list the services that read it.
+- **Define and check contracts.** Lint OpenAPI 3.0 and 3.1 documents and JSON Schema files for events, messages and other data. Compare each named contract with its own accepted snapshot in `.contractual/snapshots/`.
+- **Verify changes.** Give a developer or coding agent the accepted schema before implementation. Review the proposed change with `contractual diff --format json` and run `contractual breaking` independently in CI. The compatibility check runs without a language model.
+- **Version each contract independently.** Record release intent and migration advice in changesets. Preview semantic version bumps and generate changelogs.
+- **Automate releases.** The GitHub Action can comment on a change PR, create missing changesets on writable same-repository branches and prepare a separate Version Contracts PR. Merging the version PR can create tags and GitHub Releases with schema files attached.
 
-## Planned · Make released contracts reproducible
+In the [Orders example](README.md#your-tests-pass-what-about-the-client-that-already-shipped), Contractual can show that a response may now omit `items`. To find out whether Checkout reads that field, inspect its code or tests. To verify what Orders actually returns, test the running service.
 
-### Publish through existing registries
+## Planned
 
-A team should be able to review a release plan for several contracts, version each independently and publish the approved artifacts together. Start with a GitHub Packages adapter for OpenAPI and JSON Schema. Handle first publication, retry partial failures safely and reject different contents for an existing version.
+These capabilities describe what we intend to build. The beta uses local snapshots and GitHub Release attachments.
 
-Keep the contract identity and comparison rules consistent across registries. An adapter handles the registry's package format, authentication and transport. Provide CLI commands and programmatic APIs to discover, inspect, compare and retrieve contracts, including version ranges and explicit prerelease selection.
+### Publish and retrieve versioned schemas
 
-### Record what each consumer selected
+Start with **GitHub Packages** as the first registry adapter for OpenAPI and JSON Schema. Teams should be able to review a release plan for several contracts, version each independently and publish the approved artifacts together. Support first publication, safe retries after partial failures and detection of different contents for an existing version.
 
-A consumer should be able to declare the versions it accepts and reproduce the exact artifact it reviewed. One proposed design uses two files.
+Provide CLI commands and programmatic APIs to discover, inspect, compare and retrieve contracts. Resolve version ranges and support explicit prerelease selection. Keep contract identity and comparison rules consistent while each adapter handles its registry's package format, credentials and transport.
+
+### Track producer and consumer dependencies
+
+Let services declare which contracts they provide and consume, within a monorepo or across repositories. Record which versions a consumer accepts and which artifact it selected. A developer, a coding agent and CI should be able to retrieve identical schema content. The [file format](#dependency-manifests-and-lockfiles) is still open for discussion.
+
+### Report potential impact in producer pull requests
+
+An installable **Contractual GitHub App** would use access to selected repositories to connect producers with declared consumers. Where a resolved version is available, compare a proposed change against that version as well as the producer's own baseline.
+
+**Illustrative future comment on an Orders PR**
+
+> Checkout depends on Orders `1.4.2`. That version guarantees `items` in the `201` response to `POST /orders`. The proposed change would allow the field to be omitted. Check how Checkout handles a missing list before rolling out the change.
+>
+> This finding comes from the dependency declaration, the resolved schema and the diff. Checkout's tests have not run.
+
+Report inaccessible repositories and missing dependency information. Distinguish a declared dependency from verified field usage or a failing test. Make the findings available in machine-readable reports, notify consumers of releases and document the workflow in an example organization.
+
+### Retrieve versioned context for coding agents
+
+Before implementation, let an agent retrieve a consumer's selected contract and the relevant operations. During review, supply the proposed diff, the source versions and the evidence linking each consumer. An agent can explain risks, suggest a migration and propose tests. CI should be able to repeat the same comparison independently.
+
+## Exploring
+
+These are design options. The names, interfaces and release dates are undecided.
+
+### Dependency manifests and lockfiles
+
+One proposal would use two files to make a consumer's choice reproducible.
 
 | Proposed file | Question it answers | Example |
 | --- | --- | --- |
 | A manifest, possibly `contractual.json` | What does this service provide or depend on? | Checkout accepts Orders `^1.4.0`. |
-| A lockfile | Which artifact did this checkout resolve? | Orders `1.4.2` from a specific registry, with a content digest. |
+| A lockfile | Which artifact did the consumer resolve? | Orders `1.4.2` from a specific registry, with a content digest. |
 
-The names and format are open design questions. The beta uses `contractual.yaml` and `.contractual/`. No configuration migration is required.
+A lockfile would pin the schema used for verification. A remote service can still change independently. The beta uses `contractual.yaml` and `.contractual/`. No configuration migration is required.
 
-A clean checkout should retrieve the same bytes on a developer's laptop, in an agent workspace and in CI. A lockfile pins the schema used for verification. It cannot pin the behavior of a remote service.
+### Dependabot-style contract upgrade PRs
 
-## Planned · Warn producers before merge
+After publication, an automated PR in Checkout could include the proposed contract update, schema diff, migration guidance and results from Checkout's own checks.
 
-Give an installable GitHub App access to selected repositories. Use explicit declarations to connect producers and consumers in a monorepo or across repositories. Where a resolved version is available, compare the candidate with that version as well as the producer's own baseline.
+- For an allowed update from `1.4.2` to `1.5.0`, propose the new resolved version and digest.
+- For `2.0.0` outside `^1.4.0`, flag the need for a migration. Any change to the accepted range should be explicit and reviewed.
 
-**Example of a future Orders PR comment**
+A producer would still need a rollout plan for clients using the old API.
 
-> Checkout depends on Orders `1.4.2`. In that version, every successful `POST /orders` response includes `items`. This change would allow the field to be omitted. Check how Checkout handles a missing list before rolling out the change.
->
-> Evidence comes from the dependency declaration, the resolved contract and the schema diff. Checkout's tests have not run.
+### Language-agnostic binary and additional registry adapters
 
-A declared dependency identifies a consumer to investigate. Evidence that it reads a particular field or fails a test should be reported separately. Show incomplete coverage when repositories are inaccessible or dependency information is missing.
+A standalone binary and adapters for ecosystems such as Python and Go could let a Go producer, a Python consumer and a TypeScript client verify the same schema using their own build tools.
 
-Make the same findings available as machine-readable reports. Add release notifications and a worked example organization that includes a monorepo and independently maintained consumers.
+### MCP, agent skills and service discovery
 
-## Planned · Give agents the same evidence as reviewers
+An MCP interface could expose versioned contract context. Onboarding skills could help agents identify services and suggest dependencies from repositories they can access. Reviewers should be able to distinguish inferred relationships from dependencies a team has confirmed.
 
-Before implementation, let an agent retrieve the consumer's exact schema and relevant operations. During review, give it the candidate diff, dependency evidence and source versions. An agent can explain the risk, suggest a migration and propose a test. CI should be able to repeat the comparison from the same inputs without a model.
+## Contributing
 
-## Exploring · Propose updates in consumer repositories
-
-After a release, a Dependabot-style workflow could open a PR in Checkout with the proposed contract update, schema diff, migration guidance and results from Checkout's own checks.
-
-- For an allowed update from `1.4.2` to `1.5.0`, propose the new lockfile entry and digest.
-- For `2.0.0` outside `^1.4.0`, flag the need for a migration. Any proposal to widen the accepted range should be explicit and reviewed.
-
-A consumer PR helps coordinate adoption. A producer still needs a rollout plan for clients using the old API.
-
-## Exploring · Support more ecosystems
-
-We are considering a standalone, language-independent binary and adapters for package ecosystems such as Python and Go. A Python producer and a Go consumer should be able to verify the same contract without adopting each other's build tools. GitHub Packages is the first planned integration.
-
-Other ideas include an MCP interface for context retrieval and onboarding skills that suggest possible dependencies from accessible source code. Keep inferred relationships separate from confirmed declarations.
-
-## How progress is reported
-
-A **plan** describes an intended outcome. **In progress** links to implementation work. A **preview** includes a runnable artifact, installation instructions and limitations. **Released** links to a published version and its documentation. The order above expresses dependencies between features, with no promised release dates.
-
-[Share a use case](https://github.com/contractual-dev/contractual/issues). A pair of schemas and a small example of how a client uses the changed field are especially useful. Remove sensitive data first.
+[Share a use case](https://github.com/contractual-dev/contractual/issues) or read the [contributing guidelines](CONTRIBUTING.md). An anonymized pair of schemas and a small example of how a client uses the changed field are especially useful.

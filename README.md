@@ -2,86 +2,245 @@
 
 # Contractual
 
-**Contractual is an open-source schema lifecycle manager for OpenAPI and JSON Schema.** It helps developers and coding agents verify schema changes against a reviewed version, catch breaking changes in pull requests and release each contract independently.
+**An open-source schema lifecycle manager for OpenAPI and JSON Schema.**
 
-[Quickstart](https://contractual.dev/getting-started/quickstart/) · [GitHub Action](https://contractual.dev/github-action/setup/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+Detect breaking changes, automate versioning and release contracts independently across your services. Give developers and coding agents a reliable foundation for verification.
 
-**Beta** · Node.js 22.12+ · MIT
+[Documentation](https://contractual.dev) · [Quickstart](https://contractual.dev/getting-started/quickstart/) · [GitHub Action](https://contractual.dev/github-action/setup/) · [Roadmap](#roadmap) · [Contributing](CONTRIBUTING.md)
+
+## Why Contractual?
+
+Every distributed system relies on contracts. Between microservices, between a backend and its clients, between event producers and consumers.
+
+OpenAPI and JSON Schema give us a standardized way to describe these interfaces. Managing how they evolve is where things get complicated.
+
+Services are deployed independently. Consumers operate on different release cycles. A seemingly harmless change in one repository can break an integration somewhere else.
+
+Contractual brings schema management into your development workflow, making contract changes explicit, versioned and verifiable.
 
 ## Your tests pass. What about the client that already shipped?
 
-An agent can change a handler, rewrite its tests and update the schema in one PR. All three can agree while a client in another repository still depends on yesterday's response. A versioned contract gives CI an independent check.
+Imagine an Orders API consumed by a Checkout service.
 
-A checkout client calls `POST /orders` and reads `order.items.length`. A change to the Orders service makes `items` optional in the `201` response. The new OpenAPI document is valid. A response without `items` is now valid too. The existing client can still crash.
+A coding agent updates an endpoint, modifies the OpenAPI specification and adjusts the corresponding tests. Everything passes.
+
+One small change was made to the `201` response of `POST /orders`.
 
 ```diff
+  type: object
 - required: [id, items]
 + required: [id]
+  properties:
+    id:
+      type: string
+    items:
+      type: array
+      items:
+        type: string
 ```
 
-Contractual compares that change with the saved schema and reports the lost guarantee.
+The updated specification is perfectly valid. So is the following response.
 
-```text
+```json
+{
+  "id": "o-123"
+}
+```
+
+Meanwhile, the Checkout service still runs this code.
+
+```typescript
+const itemCount = order.items.length;
+```
+
+Contractual compares the proposed schema against its previously accepted version.
+
+```console
+$ contractual diff
 orders: 1 change(s) (1 breaking) — suggested bump: major
 ```
 
-The reviewer can keep the guarantee, or plan a migration and release a new major version. The same review works for an internal service, a public REST API, or an event payload described by JSON Schema.
+The change becomes visible during development, while there's still time to preserve compatibility or plan a migration.
 
-## Try it in a repository
+## Verification in the agentic era
 
-Start with the **last accepted** schema. If you already edited the file, initialize on the base branch first. The [standalone example](https://contractual.dev/getting-started/quickstart/) includes the full Orders spec.
+As coding agents take on more responsibility for writing, modifying and testing software, independent verification becomes increasingly important.
 
-```sh
+**A versioned contract gives us an expectation that existed before the agent started working.**
+
+Contracts serve two complementary purposes.
+
+- **Context before implementation.** Developers and agents can build integrations using explicit, machine-readable interface definitions.
+- **Verification after implementation.** Automated checks can evaluate proposed changes against previously established guarantees.
+
+Contractual makes these checks deterministic and accessible through its CLI, GitHub Action and machine-readable reports.
+
+```bash
+# Provide structured change information to an agent
+contractual diff --format json
+
+# Independently enforce compatibility in CI
+contractual breaking
+```
+
+The same verification rules apply regardless of who authored the change. Contractual requires no language model or AI provider to perform these checks.
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| **Schema validation** | Validate OpenAPI 3.0, OpenAPI 3.1 and JSON Schema documents. |
+| **Breaking change detection** | Identify incompatible changes to operations, properties and constraints. |
+| **Semantic versioning** | Determine appropriate version increments based on schema changes. |
+| **Changesets** | Capture release intent and generate changelogs. |
+| **Monorepo support** | Manage multiple contracts with independent versions. |
+| **GitHub integration** | Automate compatibility reports, versioning PRs and releases. |
+| **Machine-readable reports** | Integrate schema analysis into CI pipelines and agent workflows. |
+
+Use Contractual for public REST APIs, internal microservices, event payloads and structured data exchanged between systems.
+
+> Contractual currently verifies compatibility between declared schemas. Runtime contract testing and consumer testing provide additional evidence about how services behave and how clients use them.
+
+## Getting started
+
+Install the CLI.
+
+```bash
 npm install -g @contractual/cli@0.1.0-beta.5
+```
+
+Initialize Contractual in a repository containing your existing schemas.
+
+```bash
 contractual init
+```
+
+Review the detected contracts and validate their definitions.
+
+```bash
 contractual contract list
 contractual lint
 ```
 
-Check the detected names, paths and starting versions. Commit `contractual.yaml` and `.contractual/` with the original schemas. Now edit a schema and inspect the result.
+Commit `contractual.yaml` and `.contractual/` alongside your schemas to establish the initial baseline.
 
-```sh
+### Detect changes
+
+After modifying a schema, inspect the differences.
+
+```bash
 contractual diff --verbose
+```
+
+Check for breaking changes.
+
+```bash
 contractual breaking
 ```
 
-`breaking` exits with code `1` when it detects a breaking change. For an intentional change, document the migration and preview the release.
+The command exits with code `1` when it detects a breaking change, making it suitable for CI pipelines.
 
-```sh
+### Prepare a release
+
+Create a changeset describing the modification.
+
+```bash
 contractual changeset
+```
+
+Preview the resulting versions.
+
+```bash
 contractual version --dry-run
 ```
 
-Review the generated Markdown in `.contractual/changesets/`. Explain what consumers need to do. A changeset records release intent. It does **not** override a failing compatibility check.
+Apply the version changes locally.
 
-## From pull request to release
+```bash
+contractual version
+```
 
-1. **Change PR.** Commit the schema and changeset together. The GitHub Action can comment on the diff and generate a missing changeset on a writable same-repository branch.
-2. **Version Contracts PR.** After merge, the release workflow collects pending changesets and proposes versions, snapshots and changelog entries. Review them together.
-3. **Release.** Merging the version PR can create per-contract tags and GitHub Releases with the schema files attached.
+Contractual updates the versions, snapshots and changelogs. You control when those changes are committed and released.
 
-Prefer a local release? Run `contractual version`, inspect the resulting files, and commit them yourself. The CLI leaves Git operations to you.
+[Follow the complete quickstart →](https://contractual.dev/getting-started/quickstart/)
 
-## Where it fits
+## GitHub Actions
 
-| You own | What the beta checks |
-| --- | --- |
-| An OpenAPI 3.0 or 3.1 document | Structural changes to operations, requests and responses |
-| A JSON Schema for a message or data payload | Changes to the schema, including properties and constraints |
-| Several contracts in a monorepo | Each named contract against its own snapshot, with independent versions |
+Automate the contract lifecycle through your existing pull request workflow.
 
-Contractual checks the **declared schema**. Keep runtime tests for what a service actually returns and consumer tests for what clients depend on. A clean diff alone cannot establish either.
+### 1. Change a contract
 
-## Verification in an agent workflow
+The GitHub Action analyzes schema changes, reports compatibility issues and can automatically generate missing changesets on writable same-repository branches.
 
-Give the agent the accepted schema and the output of `contractual diff --format json`. Ask it to show one payload the change would allow and explain how a client might handle it. In the Orders example, `{"id":"o-123"}` becomes a valid success response.
+### 2. Version your contracts
 
-Run `contractual breaking` independently in CI. Review edits to the snapshots and check configuration separately from the feature. That keeps the comparison meaningful even when the author also wrote the tests.
+After changes are merged, the release workflow opens or updates a **Version Contracts** pull request containing the proposed versions, updated snapshots and changelogs.
 
-## Where we're going
+### 3. Release
 
-**We want teams to manage contracts as dependencies across services.** Before merging a change to Orders, a reviewer should be able to see which version Checkout selected and which guarantees would change for it. After release, Checkout should be able to review an upgrade in its own repository.
+Merging the versioning PR can create individual Git tags and GitHub Releases with the corresponding schema files attached.
 
-Our [roadmap](ROADMAP.md) covers publishing through existing registries, starting with GitHub Packages, and giving people, agents and CI the same versioned inputs. Consumer manifests, lockfiles and automated update PRs are future work. The beta uses local snapshots and can attach schemas to GitHub Releases.
+[Set up the GitHub Action →](https://contractual.dev/github-action/setup/)
 
-[Report an issue](https://github.com/contractual-dev/contractual/issues) · [Release policy](RELEASING.md) · [MIT license](LICENSE)
+## Our vision
+
+**We believe contracts should be managed as first-class dependencies.**
+
+Software ecosystems have mature workflows for declaring dependencies, resolving versions, distributing packages and reviewing upgrades.
+
+We want to bring that experience to the interfaces between services, regardless of programming language, repository structure or package registry.
+
+Imagine a Go service publishing an API contract consumed by a Python microservice and a TypeScript application.
+
+Before introducing a breaking change, developers and coding agents should be able to discover those dependencies, retrieve the exact contract versions consumers rely on and understand the potential impact.
+
+After publication, consumers should receive automated upgrade proposals, complete with schema differences and migration guidance.
+
+These versioned contracts would provide a shared source of context and reproducible inputs for verification across the entire development lifecycle.
+
+## Roadmap
+
+Contractual is currently in beta. The core schema management and release workflow is available today.
+
+### Available today
+
+- [x] OpenAPI and JSON Schema support
+- [x] Schema validation and compatibility analysis
+- [x] Independent semantic versioning
+- [x] Changesets and automated changelogs
+- [x] Single-repository and monorepo support
+- [x] GitHub Actions and automated releases
+- [x] Machine-readable reports
+
+### Planned
+
+- [ ] Schema distribution through existing package registries, starting with GitHub Packages
+- [ ] Contract discovery, retrieval and version resolution
+- [ ] Producer and consumer dependency management
+- [ ] Cross-repository impact analysis
+- [ ] Installable Contractual GitHub App
+- [ ] Version-aware contract context retrieval for coding agents
+
+### Exploring
+
+- [ ] Dependency manifests and lockfiles
+- [ ] Dependabot-style contract upgrade PRs
+- [ ] Language-agnostic binary and additional registry adapters
+- [ ] MCP integration and agent skills
+- [ ] Agent-assisted service discovery and dependency mapping
+
+[Explore the full roadmap →](ROADMAP.md)
+
+## Contributing
+
+Contractual is open source, and contributions are welcome.
+
+We're particularly interested in hearing from teams managing contracts across microservices, public APIs and event-driven architectures.
+
+Have an interesting compatibility case, a workflow you'd like to automate or an idea for the project?
+
+[Open an issue](https://github.com/contractual-dev/contractual/issues) · [Contributing guidelines](CONTRIBUTING.md)
+
+## License
+
+Contractual is released under the [MIT License](LICENSE).
